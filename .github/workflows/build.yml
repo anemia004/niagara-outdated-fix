@@ -1,9 +1,12 @@
-name: Build Xposed Module APK
+name: Build & Release Signed APK
 
 on:
   push:
-    branches: [ main, master, super-garbanzo ]
+    branches: [ main, master ]
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -23,11 +26,50 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Build Debug APK
-        run: gradle assembleDebug --no-daemon
+      - name: Decode Signing Keystore
+        run: |
+          printf '%s' "${{ secrets.KEYSTORE_BASE64 }}" | tr -d '[:space:]' | base64 --decode > "${{ runner.temp }}/release.jks"
+          test -s "${{ runner.temp }}/release.jks"
 
-      - name: Upload APK Artifact
+      - name: Build Signed Release APK
+        env:
+          KEYSTORE_FILE: ${{ runner.temp }}/release.jks
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: gradle assembleRelease --no-daemon
+
+      - name: Prepare Versioned APK Name
+        id: meta
+        run: |
+          VERSION=$(grep -oP 'versionName\s+"\K[^"]+' app/build.gradle | head -n1)
+          test -n "${VERSION}"
+          REPO_NAME="${{ github.event.repository.name }}"
+          APK_NAME="${REPO_NAME}-v${VERSION}.apk"
+          cp app/build/outputs/apk/release/app-release.apk "${APK_NAME}"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "repo_name=${REPO_NAME}" >> "$GITHUB_OUTPUT"
+          echo "apk_name=${APK_NAME}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload Signed APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: niagara-outdated-fix-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: ${{ steps.meta.outputs.repo_name }}-v${{ steps.meta.outputs.version }}
+          path: ${{ steps.meta.outputs.apk_name }}
+
+      - name: Publish GitHub Release on :release commit
+        if: contains(github.event.head_commit.message, ':release') || github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.meta.outputs.version }}
+          REPO_NAME: ${{ steps.meta.outputs.repo_name }}
+          APK_NAME: ${{ steps.meta.outputs.apk_name }}
+        run: |
+          TAG="v${VERSION}"
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" "${APK_NAME}" --clobber
+          else
+            gh release create "${TAG}" "${APK_NAME}" \
+              --title "${REPO_NAME} ${TAG}" \
+              --generate-notes
+          fi
