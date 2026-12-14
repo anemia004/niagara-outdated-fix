@@ -11,15 +11,15 @@ This module uses runtime method hooking via the Xposed Bridge API to reset the i
 ## Technical Details
 
 - **Target Package:** `bitpit.launcher`
-- **Framework Requirement:** Classic Xposed Framework (API v82+) on Android 7.0–7.1.2 (SDK 24–25)
+- **Framework Requirement:** Classic Xposed Framework (API v82+)
 - **Hook Mechanism:** Post-constructor field reset (`XC_MethodHook`) targeting the launcher's internal version-state flag so the `LauncherOutdated` UI state is not entered.
 - **Clock Isolation:** Does not hook `java.lang.System`, `android.os.SystemClock`, or `PackageManager` timestamps.
 
 ## Installation & Usage
 
 1. Download the compiled APK from the repository's **Actions** artifacts or **Releases** page.
-2. Install the APK on a rooted Android 7 device with Classic Xposed Framework installed.
-3. Open **Xposed Installer** -> **Modules** and enable **Niagara Outdated Fix**.
+2. Install the APK on a rooted Android device with Classic Xposed Framework installed.
+3. Open ** Xposed Installer** -> **Modules** and enable **Niagara Outdated Fix**.
 4. Reboot the device and verify under **Xposed Installer** -> **Logs** that the hook initialized cleanly.
 
 ## Disclaimer & Legal Notice
