@@ -2,7 +2,7 @@ name: Build Xposed Module APK
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [ main, master, super-garbanzo ]
   workflow_dispatch:
 
 jobs:
